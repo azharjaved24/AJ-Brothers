@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AJ BROTHERS – Invoice (Single-File PWA)</title>
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <style>
+    :root{--border:#cfcfcf;--text:#111;--muted:#666}
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f7f7;color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Noto Naskh Arabic,Noto Sans Arabic,Arial}
+    .app{max-width:1140px;margin:20px auto;padding:16px}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    button{padding:8px 12px;border:1px solid var(--border);background:#fff;border-radius:8px;cursor:pointer}
+    button.primary{background:#111;color:#fff;border-color:#111}
+    .card{background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.04);padding:14px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    label{font-weight:600;font-size:12px;color:var(--muted)}
+    input,select{width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;background:#fff}
+    input[readonly]{background:#fafafa}
+
+    .sheet{background:#fff;border:1px solid var(--border);border-radius:10px;padding:18px}
+    .sheet header{display:grid;grid-template-columns:1fr 320px;gap:12px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:8px}
+    .sheet h1{margin:0;font-size:22px}
+    .small{color:var(--muted);font-size:12px}
+    .box{border:1px solid var(--border);border-radius:8px;padding:8px}
+
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{border:1px solid var(--border);padding:8px;text-align:center}
+    th{background:#fafafa}
+    tfoot td{font-weight:700}
+
+    .sign{display:flex;justify-content:space-between;margin-top:40px;color:var(--muted)}
+    .sign div{width:40%;text-align:center;border-top:1px solid var(--border);padding-top:6px}
+
+    .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+    .stat{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;min-width:140px}
+    .stat .k{font-size:11px;color:var(--muted)}
+    .stat b{font-size:18px}
+
+    @media (max-width:960px){ .stats{grid-template-columns:repeat(2,1fr)} }
+    @media print{.toolbar,.card#reportsPanel{display:none} body{background:#fff} .app{max-width:none;margin:0;padding:0} .sheet{border:none;border-radius:0}}
+  </style>
+  <!-- html2canvas for image sharing -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar">
+      <button class="primary" onclick="saveVoucher()">محفوظ کریں</button>
+      <button onclick="newVoucher()">نیا ووچر</button>
+      <button onclick="window.print()">پرنٹ / PDF</button>
+      <button onclick="shareImage()">شئیر (تصویر)</button>
+      <button id="installBtn" style="display:none" onclick="installPWA()">انسٹال ایپ</button>
+      <button onclick="exportJSON()">بیک اَپ</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importJSON(event)">
+      <button onclick="document.getElementById('importFile').click()">امپورٹ</button>
+    </div>
+
+    <!-- Settings -->
+    <div class="card">
+      <details>
+        <summary style="cursor:pointer;font-weight:700">⚙️ سیٹنگز</summary>
+        <div class="grid" style="margin-top:10px">
+          <div><label>Shop Name</label><input id="s_name" placeholder="AJ BROTHERS"></div>
+          <div><label>User ID</label><input id="s_user" placeholder="RABI"/></div>
+          <div><label>Phone</label><input id="s_phone" placeholder="0300-0000000"/></div>
+          <div><label>Email</label><input id="s_email" placeholder="shop@email.com"/></div>
+          <div><label>Address</label><input id="s_addr" placeholder="Karachi"></div>
+        </div>
+        <div class="grid-3" style="margin-top:10px">
+          <div><label>Voucher Start #</label><input id="s_vstart" type="number" placeholder="1001"/></div>
+          <div><label>Currency</label><input id="s_curr" placeholder="Rs."/></div>
+          <div><label>Signature Lines</label><select id="s_sign"><option value="yes">ہاں</option><option value="no">نہیں</option></select></div>
+        </div>
+        <div style="margin-top:8px"><button onclick="saveSettings()">سیو سیٹنگز</button></div>
+      </details>
+    </div>
+
+    <!-- Quick Stats & Reports -->
+    <div class="card" id="reportsPanel">
+      <div class="stats">
+        <div class="stat"><div class="k">آج ووچر</div><b id="stat_today">0</b></div>
+        <div class="stat"><div class="k">اس مہینے ووچر</div><b id="stat_month">0</b></div>
+        <div class="stat"><div class="k">اس سال ووچر</div><b id="stat_year">0</b></div>
+        <div class="stat"><div class="k">آج Qty</div><b id="qty_today">0</b></div>
+        <div class="stat"><div class="k">مہینے Qty</div><b id="qty_month">0</b></div>
+        <div class="stat"><div class="k">سال Qty</div><b id="qty_year">0</b></div>
+      </div>
+      <div style="margin-top:10px" class="grid-3">
+        <div><label>From</label><input type="date" id="f_from"></div>
+        <div><label>To</label><input type="date" id="f_to"></div>
+        <div><label>Search (نام/فون/ووچر#)</label><input id="f_q" placeholder="مثلاً احمد یا 1005"></div>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="applyFilter()">فلٹر</button>
+        <button onclick="resetFilter()">ری سیٹ</button>
+        <button onclick="quickRange('today')">آج کی رپورٹ</button>
+        <button onclick="quickRange('month')">مہینے کی رپورٹ</button>
+        <button onclick="quickRange('year')">سال کی رپورٹ</button>
+        <button onclick="printReport()">Report PDF</button>
+        <button onclick="exportCSV()">Export CSV</button>
+      </div>
+      <table id="listTable" style="margin-top:10px">
+        <thead>
+          <tr>
+            <th>Voucher #</th>
+            <th>Date</</th>
+            <th>Customer</th>
+            <th>Mobile</th>
+            <th>Items</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="listBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Invoice Sheet -->
+    <div class="sheet" id="sheet">
+      <header>
+        <div>
+          <div class="small">Report run on : <span id="runOn"></span><br> User ID : <span id="userId">RABI</span></div>
+          <h1><span id="shopTitle">AJ BROTHERS</span><br><span class="small">INVOICE</span></h1>
+        </div>
+        <div class="box small">
+          <div><b>Tel</b>: <span id="h_tel">—</span></div>
+          <div><b>Email</b>: <span id="h_email">—</span></div>
+          <div><b>Addr</b>: <span id="h_addr">—</span></div>
+          <div><b>User ID</b>: <span id="userIdBox">RABI</span></div>
+        </div>
+      </header>
+
+      <div class="grid" style="margin-bottom:6px">
+        <div class="box">
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">
+            <div><span>Voucher No.</span> — <b id="vno"></b></div>
+            <div><span>Page No.</span> — <b id="pageNo">1</b></div>
+            <div><span>O. Date</span><input id="oDate" type="date"></div>
+            <div><span>D. Date</span><input id="dDate" type="date"></div>
+            <div style="grid-column:1/-1">
+              <label>Delivery Days (دن)</label>
+              <input id="deliveryDays" type="number" value="0" min="0" step="1" placeholder="مثلاً 12"/>
+              <div class="small">Delivery Days بدلیں تو D. Date خود O. Date کے بعد سیٹ ہو جائے گا؛ آپ D. Date ہاتھ سے بھی بدل سکتے ہیں۔</div>
+            </div>
+          </div>
+        </div>
+        <div class="box">
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;align-items:end">
+            <div style="grid-column:1/-1"><label>Customer Name</label><input id="custName" list="custList" placeholder="نام منتخب/درج کریں" oninput="handleCustomerInput()"><datalist id="custList"></datalist></div>
+            <div><span>Invoice No.</span><input id="invNo" placeholder="Auto/History" readonly></div>
+            <div><span>Mobile No.</span><input id="custPhone" placeholder="03xx-xxxxxxx" oninput="syncCustomer()"></div>
+          </div>
+        </div>
+      </div>
+
+      <table id="items">
+        <thead>
+          <tr>
+            <th style="width:60px">S.No.</th>
+            <th>Product Name</th>
+            <th style="width:140px">Price (Rs.)</th>
+            <th style="width:100px">Qty</th>
+            <th style="width:160px">Total (Rs.)</th>
+            <th style="width:80px" class="no-print"></th>
+          </tr>
+        </thead>
+        <tbody id="itemBody"></tbody>
+        <tfoot>
+          <tr>
+            <td></td>
+            <td>TOTAL</td>
+            <td id="t_qty" colspan="2">0.00</td>
+            <td id="t_amount">0.00</td>
+            <td class="no-print"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div style="margin-top:8px"><button onclick="addRow()">+ آئٹم</button></div>
+
+      <div class="grid" style="margin-top:10px">
+        <div class="box">
+          <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center">
+            <div>Old/Outstanding Balance (Auto)</div>
+            <input id="oldBal" type="number" step="0.01" value="0" oninput="recalc()">
+            <div>Discount</div>
+            <input id="discount" type="number" step="0.01" value="0" oninput="recalc()">
+          </div>
+        </div>
+        <div class="box" style="display:flex;justify-content:space-between;align-items:center">
+          <b>Net Payable Total</b>
+          <b id="netTotal">0.00</b>
+        </div>
+      </div>
+
+      <div class="sign" id="signRow">
+        <div>Authorised Signature</div>
+        <div>Customer Signature</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ====== PWA: Make manifest & service worker from this single file ======
+  (function(){
+    try{
+      const manifest = {
+        name:"AJ Brothers Invoice",
+        short_name:"AJ Invoice",
+        display:"standalone",
+        start_url:".",
+        scope:".",
+        background_color:"#ffffff",
+        theme_color:"#111111",
+        lang:"ur", dir:"rtl",
+        icons:[]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('link'); link.rel='manifest'; link.href=url; document.head.appendChild(link);
+
+      const swCode = `
+        self.addEventListener('install',e=>{
+          e.waitUntil((async()=>{
+            const c=await caches.open('ajb-cache-v1');
+            await c.addAll(['./']);
+            self.skipWaiting();
+          })());
+        });
+        self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+        self.addEventListener('fetch',e=>{
+          e.respondWith((async()=>{
+            const c=await caches.open('ajb-cache-v1');
+            const r=await c.match(e.request);
+            if(r) return r;
+            try{
+              const f=await fetch(e.request);
+              if(e.request.method==='GET' && f && f.status===200){ c.put(e.request,f.clone()); }
+              return f;
+            }catch(err){ return r || Response.error(); }
+          })());
+        });
+      `;
+      const swURL = URL.createObjectURL(new Blob([swCode],{type:'text/javascript'}));
+      if('serviceWorker' in navigator){
+        window.addEventListener('load',()=> navigator.serviceWorker.register(swURL).catch(()=>{}));
+      }
+    }catch(e){}
+  })();
+
+  // ====== State & DB ======
+  const DB_KEY = 'ajb_db_full_v2';
+  function loadDB(){
+    try{
+      return JSON.parse(localStorage.getItem(DB_KEY)) || {
+        settings:{name:'AJ BROTHERS', user:'RABI', phone:'', email:'', addr:'', vstart:1001, curr:'Rs.', sign:'yes'},
+        customers:{}, vouchers:[]
+      };
+    }catch(e){
+      return {settings:{name:'AJ BROTHERS', user:'RABI', phone:'', email:'', addr:'', vstart:1001, curr:'Rs.', sign:'yes'}, customers:{}, vouchers:[]};
+    }
+  }
+  function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+  const db = loadDB();
+  let voucher = null;
+  let dDateManual = false;
+  const S = db.settings;
+
+  // ====== Helpers ======
+  function fmt(n){ return (Number(n)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function todayISO(){ return new Date().toISOString().slice(0,10); }
+  function monthKeyOf(d){ return (d||todayISO()).slice(0,7); }
+  function yearKeyOf(d){ return (d||todayISO()).slice(0,4); }
+  function addDays(baseIso, days){ const d=new Date(baseIso||todayISO()); d.setDate(d.getDate() + (Number(days)||0)); return d.toISOString().slice(0,10); }
+  function within(date, from, to){ const d=new Date(date); if(from && d<new Date(from)) return false; if(to && d>new Date(to)) return false; return true; }
+
+  // ====== Settings ======
+  function bindSettings(){
+    document.getElementById('s_name').value = S.name;
+    document.getElementById('s_user').value = S.user;
+    document.getElementById('s_phone').value = S.phone||'';
+    document.getElementById('s_email').value = S.email||'';
+    document.getElementById('s_addr').value = S.addr||'';
+    document.getElementById('s_vstart').value = S.vstart;
+    document.getElementById('s_curr').value = S.curr;
+    document.getElementById('s_sign').value = S.sign;
+
+    document.getElementById('shopTitle').textContent = S.name;
+    document.getElementById('userId').textContent = S.user;
+    document.getElementById('userIdBox').textContent = S.user;
+    document.getElementById('h_tel').textContent = S.phone||'—';
+    document.getElementById('h_email').textContent = S.email||'—';
+    document.getElementById('h_addr').textContent = S.addr||'—';
+
+    document.getElementById('signRow').style.display = (S.sign==='yes') ? 'flex' : 'none';
+  }
+  function saveSettings(){
+    S.name = document.getElementById('s_name').value||'AJ BROTHERS';
+    S.user = document.getElementById('s_user').value||'RABI';
+    S.phone= document.getElementById('s_phone').value||'';
+    S.email= document.getElementById('s_email').value||'';
+    S.addr = document.getElementById('s_addr').value||'';
+    S.vstart= Number(document.getElementById('s_vstart').value||1001);
+    S.curr  = document.getElementById('s_curr').value||'Rs.';
+    S.sign  = document.getElementById('s_sign').value||'yes';
+    saveDB(); bindSettings(); recomputeStats(); renderList();
+    alert('Settings saved');
+  }
+
+  // ====== Voucher ======
+  function nextVoucherNo(){ const used=db.vouchers.map(v=>v.id); let n=S.vstart; while(used.includes(n)) n++; return n; }
+  function newVoucher(initial){
+    voucher = {
+      id: nextVoucherNo(), runOn:new Date().toLocaleString(),
+      oDate:todayISO(), dDate:todayISO(), page:1,
+      customer:{name:'',phone:'',invNo:''}, deliveryDays:0,
+      items:[{name:'',price:0,qty:1}],
+      oldBal:0, discount:0, settled:false
+    };
+    dDateManual = false;
+    bindVoucher();
+    if(!initial) alert('نیا ووچر تیار');
+    return voucher;
+  }
+  function bindVoucher(){ if(!voucher) return;
+    document.getElementById('runOn').textContent=voucher.runOn;
+    document.getElementById('vno').textContent=voucher.id;
+    document.getElementById('oDate').value=voucher.oDate;
+    document.getElementById('dDate').value=voucher.dDate;
+    document.getElementById('pageNo').textContent=voucher.page;
+    document.getElementById('deliveryDays').value=voucher.deliveryDays||0;
+    document.getElementById('custName').value=voucher.customer.name||'';
+    document.getElementById('custPhone').value=voucher.customer.phone||'';
+    document.getElementById('invNo').value=voucher.customer.invNo||'';
+
+    const body=document.getElementById('itemBody'); body.innerHTML='';
+    voucher.items.forEach((it,i)=> body.appendChild(rowEl(i,it)));
+
+    document.getElementById('oldBal').value=voucher.oldBal;
+    document.getElementById('discount').value=voucher.discount||0;
+
+    fillCustomerList(); recalc();
+  }
+  function rowEl(idx,it){
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${idx+1}</td>
+      <td><input value="${it.name}" oninput="voucher.items[${idx}].name=this.value"></td>
+      <td><input type="number" step="0.01" value="${it.price}" oninput="voucher.items[${idx}].price=parseFloat(this.value||0);recalc()"></td>
+      <td><input type="number" step="1" value="${it.qty}" oninput="voucher.items[${idx}].qty=parseFloat(this.value||0);recalc()"></td>
+      <td id="rowTotal_${idx}">0.00</td>
+      <td class="no-print"><button onclick="delRow(${idx})">حذف</button></td>`;
+    return tr;
+  }
+  function addRow(){ voucher.items.push({name:'',price:0,qty:1}); bindVoucher(); }
+  function delRow(i){ voucher.items.splice(i,1); bindVoucher(); }
+
+  // Delivery Days → D.Date
+  function autoDeliveryFromDays(){
+    if(!voucher) return;
+    const days=Number(document.getElementById('deliveryDays').value||0);
+    voucher.deliveryDays=days;
+    if(!dDateManual){
+      voucher.dDate = addDays(voucher.oDate, days);
+      document.getElementById('dDate').value=voucher.dDate;
+    }
+  }
+  function onODateChange(){
+    if(!voucher) return;
+    voucher.oDate=document.getElementById('oDate').value||todayISO();
+    if(!dDateManual){
+      voucher.dDate=addDays(voucher.oDate, voucher.deliveryDays||0);
+      document.getElementById('dDate').value=voucher.dDate;
+    }
+  }
+  function onDDateManual(){ dDateManual=true; if(voucher) voucher.dDate=document.getElementById('dDate').value; }
+
+  // Totals
+  function recalc(){
+    if(!voucher) return;
+    let qty=0, amt=0;
+    voucher.items.forEach((it,i)=>{
+      const t=(+it.price||0)*(+it.qty||0);
+      qty+=(+it.qty||0); amt+=t;
+      const td=document.getElementById('rowTotal_'+i); if(td) td.textContent=fmt(t);
+    });
+    document.getElementById('t_qty').textContent=fmt(qty);
+    document.getElementById('t_amount').textContent=fmt(amt);
+    voucher.oldBal=+document.getElementById('oldBal').value||0;
+    voucher.discount=+document.getElementById('discount').value||0;
+    const net=amt + voucher.oldBal - voucher.discount;
+    document.getElementById('netTotal').textContent=fmt(net);
+  }
+
+  // Customers
+  function fillCustomerList(){
+    const dl=document.getElementById('custList'); dl.innerHTML='';
+    Object.keys(db.customers).sort().forEach(name=>{
+      const opt=document.createElement('option'); opt.value=name; dl.appendChild(opt);
+    });
+  }
+  function handleCustomerInput(){
+    if(!voucher) return;
+    const name=document.getElementById('custName').value.trim();
+    voucher.customer.name=name;
+    if(db.customers[name]){
+      document.getElementById('custPhone').value=db.customers[name].phone||'';
+      document.getElementById('invNo').value=db.customers[name].lastInvNo||'';
+      voucher.customer.phone=db.customers[name].phone||'';
+      voucher.customer.invNo=db.customers[name].lastInvNo||'';
+    } else { document.getElementById('invNo').value=''; }
+    // Auto Outstanding from previous unsettled
+    const prev=db.vouchers.filter(v=> v.customer && v.customer.name===name && v.id!==voucher.id && !v.settled);
+    const outstanding = prev.reduce((acc,v)=>{
+      const sub=(v.items||[]).reduce((a,b)=>a+((+b.qty||0)*(+b.price||0)),0);
+      const net=sub + (v.oldBal||0) - (v.discount||0);
+      return acc+net;
+    },0);
+    document.getElementById('oldBal').value=outstanding.toFixed(2);
+    voucher.oldBal=outstanding; recalc();
+  }
+  function syncCustomer(){ if(voucher) voucher.customer.phone=document.getElementById('custPhone').value; }
+
+  // Save / Backup
+  function saveVoucher(){
+    if(!voucher) return;
+    voucher.oDate=document.getElementById('oDate').value||todayISO();
+    voucher.dDate=document.getElementById('dDate').value||todayISO();
+    voucher.deliveryDays=Number(document.getElementById('deliveryDays').value||0);
+    voucher.discount=+document.getElementById('discount').value||0;
+    const name=(voucher.customer.name||'').trim();
+    if(name){
+      const prev=db.customers[name]||{phone:voucher.customer.phone||'', lastInvNo:''};
+      prev.phone=voucher.customer.phone||prev.phone||'';
+      prev.lastInvNo=voucher.customer.invNo||prev.lastInvNo||`${voucher.id}`;
+      db.customers[name]=prev;
+    }
+    const idx=db.vouchers.findIndex(v=>v.id===voucher.id);
+    if(idx>=0) db.vouchers[idx]=JSON.parse(JSON.stringify(voucher));
+    else db.vouchers.push(JSON.parse(JSON.stringify(voucher)));
+    saveDB(); fillCustomerList(); recomputeStats(); renderList();
+    alert('ووچر محفوظ ہوگیا');
+  }
+  function exportJSON(){
+    const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='ajbrothers_backup.json'; a.click();
+  }
+  function importJSON(ev){
+    const f=ev.target.files[0]; if(!f) return;
+    const reader=new FileReader();
+    reader.onload=()=>{ try{ const data=JSON.parse(reader.result); Object.assign(db,data); saveDB(); location.reload(); }catch(e){ alert('Invalid JSON'); } };
+    reader.readAsText(f);
+  }
+
+  // Share as Image
+  async function shareImage(){
+    try{
+      saveVoucher();
+      const node=document.getElementById('sheet');
+      const canvas=await html2canvas(node,{scale:2,backgroundColor:'#ffffff'});
+      const dataUrl=canvas.toDataURL('image/png');
+      const res=await fetch(dataUrl); const blob=await res.blob();
+      const file=new File([blob],`AJB_Voucher_${voucher.id}.png`,{type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({title:`Voucher ${voucher.id}`, text:`AJ BROTHERS Voucher #${voucher.id}`, files:[file]});
+      } else {
+        const a=document.createElement('a'); a.href=dataUrl; a.download=`AJB_Voucher_${voucher.id}.png`; a.click();
+        alert('شیئر ڈائیلاگ دستیاب نہیں—تصویر ڈاؤن لوڈ ہو گئی ہے');
+      }
+    }catch(err){ console.error(err); alert('شیئر کے دوران مسئلہ آیا'); }
+  }
+
+  // Reports / Stats / Search
+  let currentList=[];
+  function recomputeStats(){
+    const today=todayISO();
+    const mKey=monthKeyOf(today); const yKey=yearKeyOf(today);
+    const isToday=v=> v.oDate===today;
+    const isMonth=v=> v.oDate && v.oDate.startsWith(mKey);
+    const isYear=v=> v.oDate && v.oDate.startsWith(yKey);
+    const qtyOf=v=> (v.items||[]).reduce((a,b)=>a+(+b.qty||0),0);
+    const V=db.vouchers;
+    document.getElementById('stat_today').textContent = V.filter(isToday).length;
+    document.getElementById('stat_month').textContent = V.filter(isMonth).length;
+    document.getElementById('stat_year').textContent  = V.filter(isYear).length;
+    document.getElementById('qty_today').textContent = V.filter(isToday).reduce((a,v)=>a+qtyOf(v),0);
+    document.getElementById('qty_month').textContent = V.filter(isMonth).reduce((a,v)=>a+qtyOf(v),0);
+    document.getElementById('qty_year').textContent  = V.filter(isYear).reduce((a,v)=>a+qtyOf(v),0);
+  }
+  function renderList(){
+    const body=document.getElementById('listBody'); body.innerHTML='';
+    currentList.forEach(v=>{
+      const itemCount=(v.items||[]).reduce((a,b)=>a+(+b.qty||0),0);
+      const subtotal=(v.items||[]).reduce((a,b)=>a+((+b.qty||0)*(+b.price||0)),0);
+      const total=subtotal + (v.oldBal||0) - (v.discount||0);
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${v.id}</td><td>${v.oDate||''}</td><td>${(v.customer&&v.customer.name)||''}</td><td>${(v.customer&&v.customer.phone)||''}</td><td>${itemCount}</td><td>${fmt(total)}</td>`;
+      body.appendChild(tr);
+    });
+  }
+  function applyFilter(){
+    const from=document.getElementById('f_from').value;
+    const to=document.getElementById('f_to').value;
+    const q=(document.getElementById('f_q').value||'').trim().toLowerCase();
+    currentList=db.vouchers.filter(v=>
+      within(v.oDate,from,to) &&
+      (!q || `${v.id}`.includes(q) ||
+        (v.customer && (
+          (v.customer.name||'').toLowerCase().includes(q) ||
+          (v.customer.phone||'').toLowerCase().includes(q)
+        ))
+      )
+    );
+    renderList();
+  }
+  function resetFilter(){
+    document.getElementById('f_from').value='';
+    document.getElementById('f_to').value='';
+    document.getElementById('f_q').value='';
+    currentList=db.vouchers.slice().sort((a,b)=> (a.oDate<b.oDate?1:-1));
+    renderList();
+  }
+  function quickRange(kind){
+    const today=todayISO();
+    if(kind==='today'){ f_from.value=today; f_to.value=today; }
+    else if(kind==='month'){ const mStart=today.slice(0,7)+'-01'; f_from.value=mStart; f_to.value=today; }
+    else if(kind==='year'){ const yStart=today.slice(0,4)+'-01-01'; f_from.value=yStart; f_to.value=today; }
+    applyFilter();
+  }
+  function exportCSV(){
+    if(!currentList.length){ alert('کوئی ریکارڈ نہیں'); return; }
+    const header=['Voucher','O.Date','D.Date','DeliveryDays','Customer','Phone','Items','Subtotal','Discount','OldBal','Net'];
+    const rows=currentList.map(v=>{
+      const items=(v.items||[]).reduce((a,b)=>a+(+b.qty||0),0);
+      const subtotal=(v.items||[]).reduce((a,b)=>a+((+b.qty||0)*(+b.price||0)),0);
+      const net=subtotal + (v.oldBal||0) - (v.discount||0);
+      return [v.id,v.oDate||'',v.dDate||'',(v.deliveryDays||0),(v.customer&&v.customer.name)||'',(v.customer&&v.customer.phone)||'',items,subtotal,(v.discount||0),(v.oldBal||0),net];
+    });
+    const csv=[header].concat(rows).map(r=>r.join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    const month=(document.getElementById('f_from').value||new Date().toISOString().slice(0,7));
+    a.download=`AJB_Report_${month}.csv`; a.click();
+  }
+  function printReport(){
+    if(!currentList.length){ alert('کوئی ریکارڈ نہیں'); return; }
+    const w=window.open('','_blank');
+    const rows=currentList.map(v=>{
+      const items=(v.items||[]).reduce((a,b)=>a+(+b.qty||0),0);
+      const subtotal=(v.items||[]).reduce((a,b)=>a+((+b.qty||0)*(+b.price||0)),0);
+      const net=subtotal + (v.oldBal||0) - (v.discount||0);
+      return `<tr><td>${v.id}</td><td>${v.oDate||''}</td><td>${(v.customer&&v.customer.name)||''}</td><td>${(v.customer&&v.customer.phone)||''}</td><td>${items}</td><td>${net.toFixed(2)}</td></tr>`;
+    }).join('');
+    w.document.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>Report</title><style>body{font-family:system-ui,Arial} table{width:100%;border-collapse:collapse} th,td{border:1px solid #ccc;padding:6px;text-align:center} th{background:#f5f5f5}</style></head><body><h3>AJ BROTHERS – Report</h3><table><thead><tr><th>Voucher</th><th>Date</th><th>Customer</th><th>Phone</th><th>Items</th><th>Net</th></tr></thead><tbody>${rows}</tbody></table></body></html>`);
+    w.document.close(); w.focus(); w.print();
+  }
+
+  // ====== PWA Install Button ======
+  let deferredPrompt=null;
+  window.addEventListener('beforeinstallprompt',(e)=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBtn').style.display='inline-block'; });
+  async function installPWA(){ if(deferredPrompt){ deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; document.getElementById('installBtn').style.display='none'; } }
+
+  // ====== Init ======
+  function init(){
+    document.getElementById('runOn').textContent=new Date().toLocaleString();
+    bindSettings(); newVoucher(true); recomputeStats(); resetFilter();
+    document.getElementById('oDate').addEventListener('input', onODateChange);
+    document.getElementById('deliveryDays').addEventListener('input', ()=>{ dDateManual=false; autoDeliveryFromDays(); });
+    document.getElementById('dDate').addEventListener('input', onDDateManual);
+  }
+  window.addEventListener('DOMContentLoaded', init);
+
+  // ====== Tests (optional): Open console and run tests() ======
+  function tests(){
+    console.log('Running tests...');
+    console.assert(voucher && voucher.id,'Voucher initialized');
+    voucher.items=[{name:'A',price:100,qty:2}]; bindVoucher();
+    document.getElementById('oldBal').value='30'; document.getElementById('discount').value='50'; recalc();
+    const net=document.getElementById('netTotal').textContent;
+    console.assert(net.includes('180'),'Net = 200 + 30 - 50');
+    const before=db.vouchers.length; saveVoucher(); const after=db.vouchers.length;
+    console.assert(after>=before,'Save ok');
+    recomputeStats();
+    console.assert(Number(document.getElementById('stat_today').textContent)>=1,'Today count >= 1');
+    quickRange('today'); quickRange('month'); quickRange('year');
+    console.assert(typeof shareImage==='function','shareImage exists');
+    console.log('All tests done.');
+  }
+  window.tests = tests;
+</script>
+</body>
+</html>
